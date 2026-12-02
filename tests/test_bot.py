@@ -102,9 +102,9 @@ class Moderation(unittest.IsolatedAsyncioTestCase):
         return [(NS(id=next(IDS), author=member, channel=channel, jump_url="u", delete=AsyncMock()), "SCAM")
                 for _ in range(n)]
 
-    async def test_logging_only_makes_no_discord_writes(self):
+    async def test_logging_only_flags_the_team_channel_and_nothing_else(self):
         """Orchestrator gate: a >= 0.9 spam verdict in logging-only mode gives one log line (ids, score, reason; no
-        message text) and zero Discord write calls."""
+        message text), one AI flag in the pinned private team channel, and no other Discord write."""
         b, member = make_bot(), FakeMember()
         b.rules = "rules"
 
@@ -117,11 +117,27 @@ class Moderation(unittest.IsolatedAsyncioTestCase):
             await b.check(7, chunk)
         msg.delete.assert_not_awaited()
         msg.channel.send.assert_not_awaited()
-        self.assertEqual((member.timeouts, member.dms, b.posts), ([], [], []))  # posts = every mod_send call
+        self.assertEqual((member.timeouts, member.dms), ([], []))
+        self.assertEqual([(p.channel, p.ping) for p in b.posts], [(C.ALERTS_CHANNEL, False)])  # every mod_send call
+        self.assertTrue(b.posts[0].text.startswith("**Possible rule 10 break**"))
+        self.assertIn("SCAM", b.posts[0].evidence)  # the person sees the text as posted
         self.assertEqual(len(logs.output), 1)
         self.assertIn(f"would remove: rule=10 score=0.95 author=7 messages=[{msg.id}]", logs.output[0])
         self.assertNotIn("SCAM", logs.output[0])  # the message text itself never goes into the log
         self.assertEqual(b.store.db.execute("SELECT value FROM counters WHERE name = 'would_remove'").fetchone()[0], 1)
+
+    async def test_team_posts_refuse_every_other_channel(self):
+        b = Bot("test", Store(":memory:"))  # the real mod_send
+        channel = NS(send=AsyncMock())
+        b.get_channel = lambda cid: channel
+        b.owner_id = lambda: 42
+        for public in (C.GENERAL_CHANNEL, C.FAQ_CHANNEL, C.APPEALS_CHANNEL, 1):
+            with self.assertLogs("mtbot", "ERROR"):
+                self.assertFalse(await b.mod_send(public, "member text", evidence="as posted"))
+        channel.send.assert_not_awaited()
+        for team in C.TEAM_CHANNELS:
+            self.assertTrue(await b.mod_send(team, "x"))
+        self.assertEqual(channel.send.await_count, 2)
 
     async def test_logging_only_changes_no_roles(self):
         member = FakeMember()

@@ -138,6 +138,9 @@ class Bot(ModerationMixin, KnowledgeMixin, CommunityMixin, ReportsMixin, discord
         """Post to a team channel. `evidence` (member text as posted) goes along as an inert .txt file. With
         `ping_owner`, the owner is mentioned and notified, capped per day; `urgent` (a hold or a failed timeout,
         which a person must decide) always pings. Nobody else is ever pinged."""
+        if channel_id not in C.TEAM_CHANNELS:  # member text and evidence must never land anywhere public
+            log.error("refused to post team content to channel %s", channel_id)
+            return False
         channel = self.get_channel(channel_id)
         ping = (ping_owner or urgent) and self.owner_id() and (urgent or self.can_ping_owner())
         if ping:
