@@ -227,10 +227,13 @@ class ModerationMixin:
         evidence = (f"Earlier messages (context):\n{context}\n\n" if context else "") + f"Removed messages:\n" + \
             "\n---\n".join(chunk[i][1] for i in which)
         if not moderation_live(utc_now()):
-            # Logging only: no Discord write at all. The container log keeps ids, score and reason, never message text.
+            # Logging only: no member action and nothing member-visible. A person still sees the case, as an AI flag in
+            # the private team channel; the container log keeps ids, score and reason only.
             log.info("would remove: rule=%s score=%.2f author=%s messages=%s reason=%r", rule, conf, member.id,
                      [m.id for m in msgs], reason[:200])
             self.store.bump(week_key(utc_today()), "would_remove")
+            await self.report_flag(uid, [chunk[i] for i in which], rule, reason, conf,
+                                   "\n---\n".join(f"[{n}] {chunk[i][1]}" for n, i in enumerate(which, 1)), context)
             return
         removed = 0
         for m in msgs:

@@ -7,6 +7,7 @@ GUILD_ID = int(os.environ.get("GUILD_ID", "1558905021477949582"))
 RULES_CHANNEL = 1558905022211690527
 ALERTS_CHANNEL = 1559921627888623616      # #automod-alerts: the bot's log, the owner reads it
 DIGEST_CHANNEL = 1558924135281729688      # #mod-chat: summaries and questions for the team
+TEAM_CHANNELS = (ALERTS_CHANNEL, DIGEST_CHANNEL)  # both private; the only channels mod_send will post to
 APPEALS_CHANNEL = 1558924128470306936     # #moderation-appeals
 FAQ_CHANNEL = 1577646529559265351         # #faq: public, read-only, written by the bot
 INTRO_CHANNEL = 1558930327018151967       # #introductions
